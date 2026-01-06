@@ -11,12 +11,17 @@ keywords = ["xml", "rdf", "semantic-web", "converter", "parser"]
 categories = ["command-line-utilities", "encoding", "parser-implementations", "science", "web-programming"]
 
 [dependencies]
-clap = { version = "4.5", features = ["derive"] }
 const_format = "0.2"
-oxrdf = "0.2"
-oxrdfio = "0.1"
-uuid = { version = "1.15", features = ["v4", "fast-rng", "macro-diagnostics"] }
+oxrdf = "0.3"
+uuid = { version = "1.15", features = ["v4"] }
 xml-rs = "0.8"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+uuid = { version = "1.15", features = ["v4", "fast-rng", "macro-diagnostics"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { version = "1.15", features = ["v4", "js"] }
+getrandom = { version = "0.3.4", features = ["wasm_js"] }
 
 [package.metadata.cargo-machete]
 ignored = ["xml-rs"]

@@ -10,7 +10,7 @@
 //! - Adds XML RDF triples to a graph or file.
 
 use oxrdf::{Graph, TripleRef};
-use std::io::{self, BufWriter, Read, Write};
+use std::io::{self, BufWriter, Write};
 
 pub trait RdfWriter {
     fn add_triple(&mut self, triple: TripleRef) -> std::io::Result<()>;
@@ -37,6 +37,17 @@ impl FileWriter<Vec<u8>> {
             writer: BufWriter::new(Vec::new()),
         }
     }
+
+    /// Consume the FileWriter and return the inner Vec<u8> buffer.
+    pub fn into_vec(self) -> Vec<u8> {
+        match self.writer.into_inner() {
+            Ok(v) => v,
+            Err(e) => match e.into_inner().into_inner() {
+                Ok(v2) => v2,
+                Err(_) => Vec::new(),
+            },
+        }
+    }
 }
 
 impl<W: Write> FileWriter<W> {
@@ -48,6 +59,9 @@ impl<W: Write> FileWriter<W> {
             writer: BufWriter::new(writer),
         }
     }
+
+    // Generic extraction of the inner writer is not provided because
+    // `BufWriter::into_inner` can fail and handling depends on caller needs.
 }
 
 impl<W: Write> RdfWriter for FileWriter<W> {
