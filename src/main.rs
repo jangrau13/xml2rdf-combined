@@ -25,6 +25,8 @@
 //! This will take `data.xml`, apply the specified namespace, and save the RDF output in `output.nt`.
 
 use clap::{Parser, Subcommand};
+use std::fs::File;
+use std::io::Read;
 use xml2rdf::*;
 
 /// Command-line interface for XML2RDF Converter
@@ -79,18 +81,30 @@ fn main() {
             output_file,
         }) => {
             let mut w: Box<dyn writer::RdfWriter> = if let Some(file) = output_file {
-                match writer::FileWriter::to_file(file.clone()) {
+                match File::create(file.clone()) {
                     Err(e) => {
                         eprintln!("Error opening file for writing: {e}");
                         return;
                     }
-                    Ok(v) => Box::new(v),
+                    Ok(f) => Box::new(writer::FileWriter::new(f)),
                 }
             } else {
                 Box::new(writer::FileWriter::to_stdout())
             };
 
-            match convert::parse_xml(xml.clone(), w.as_mut(), namespace) {
+            // Convert xml file paths into boxed readers
+            let mut readers: Vec<Box<dyn Read>> = Vec::new();
+            for path in xml.clone() {
+                match File::open(path) {
+                    Ok(f) => readers.push(Box::new(f)),
+                    Err(e) => {
+                        eprintln!("Error opening input file: {e}");
+                        return;
+                    }
+                }
+            }
+
+            match convert::parse_xml(readers, w.as_mut(), namespace) {
                 Ok(_) => {}
                 Err(e) => eprintln!("Error writing: {}", e),
             }

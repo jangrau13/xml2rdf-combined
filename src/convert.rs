@@ -19,6 +19,7 @@ use oxrdf::vocab::rdf::TYPE;
 use oxrdf::vocab::rdfs::SUB_CLASS_OF;
 use oxrdf::{Literal, NamedNode, NamedNodeRef, TermRef, TripleRef};
 use uuid::Uuid;
+use std::io::Read;
 use xml::reader::{EventReader, XmlEvent};
 
 use crate::writer::RdfWriter;
@@ -29,7 +30,8 @@ struct Node {
     id: NamedNode,
 }
 
-const X2R: &str = "https://decisym.ai/xml2rdf/model#";
+//const X2R: &str = "https://decisym.ai/xml2rdf/model#";
+const X2R: &str = "https://purl.org/wiser/xml2rdf/model#";
 
 const XML_ELEMENT: NamedNodeRef<'_> = NamedNodeRef::new_unchecked(concatcp!(X2R, "XmlNode"));
 const XML_ATTRIBUTE: NamedNodeRef<'_> = NamedNodeRef::new_unchecked(concatcp!(X2R, "XmlAttribute"));
@@ -45,7 +47,7 @@ const HAS_VALUE: NamedNodeRef<'_> = NamedNodeRef::new_unchecked(concatcp!(X2R, "
 /// an output file for saving the generated RDF data.
 ///
 /// # Arguments
-/// - `files`: Path to the XML file.
+/// - `readers`: Vector of readers providing XML data (in-memory or file-based).
 /// - `namespace`: Optional custom namespace for RDF predicates.
 /// - `output`: use RdfWriter trait to add generated triples to desired format (File or Graph)
 ///
@@ -54,22 +56,29 @@ const HAS_VALUE: NamedNodeRef<'_> = NamedNodeRef::new_unchecked(concatcp!(X2R, "
 /// use xml2rdf::convert::parse_xml;
 /// use xml2rdf::writer;
 /// use oxrdf::Graph;
+/// use std::fs::File;
+/// use std::io::Read;
 ///
-/// let mut w = writer::FileWriter::to_file("output.nt".to_string()).unwrap();
-/// parse_xml(vec!["data.xml".to_string()], &mut w, "https://decisym.ai/xml2rdf/data");
+/// // From a file:
+/// let file = File::open("data.xml")?;
+/// let readers: Vec<Box<dyn Read>> = vec![Box::new(file)];
+/// let mut w = writer::FileWriter::to_vec();
+/// parse_xml(readers, &mut w, "https://decisym.ai/xml2rdf/data");
 ///
+/// // From an in-memory string:
+/// let xml_data = "<root><child>value</child></root>".as_bytes();
+/// let readers: Vec<Box<dyn Read>> = vec![Box::new(xml_data)];
 /// let mut g = Graph::new();
 /// let mut w = writer::GraphWriter::new(&mut g);
-/// parse_xml(vec!["data.xml".to_string()], &mut w, "https://decisym.ai/xml2rdf/data");
+/// parse_xml(readers, &mut w, "https://decisym.ai/xml2rdf/data");
 /// ```
 pub fn parse_xml(
-    files: Vec<String>,
+    readers: Vec<Box<dyn Read>>,
     output: &mut dyn RdfWriter,
     namespace: &str,
 ) -> std::io::Result<()> {
-    for file in files.into_iter() {
-        let file = std::fs::File::open(file)?;
-        let file_reader = std::io::BufReader::new(file);
+    for reader in readers.into_iter() {
+        let file_reader = std::io::BufReader::new(reader);
         let parser = EventReader::new(file_reader);
 
         let mut stack: Vec<Node> = Vec::new();

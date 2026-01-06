@@ -10,9 +10,7 @@
 //! - Adds XML RDF triples to a graph or file.
 
 use oxrdf::{Graph, TripleRef};
-use std::fs::File;
-use std::fs::OpenOptions;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, Read, Write};
 
 pub trait RdfWriter {
     fn add_triple(&mut self, triple: TripleRef) -> std::io::Result<()>;
@@ -23,6 +21,7 @@ pub struct FileWriter<W: Write> {
 }
 
 impl FileWriter<io::Stdout> {
+    /// Create a FileWriter that writes to stdout.
     pub fn to_stdout() -> Self {
         FileWriter {
             writer: BufWriter::new(io::stdout()),
@@ -30,15 +29,24 @@ impl FileWriter<io::Stdout> {
     }
 }
 
-impl FileWriter<File> {
-    pub fn to_file(output_file: String) -> io::Result<Self> {
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(output_file)?;
-        Ok(FileWriter {
-            writer: BufWriter::new(file),
-        })
+impl FileWriter<Vec<u8>> {
+    /// Create a FileWriter that writes into an in-memory buffer (Vec<u8>).
+    /// Useful in wasm or tests where a filesystem is not available.
+    pub fn to_vec() -> Self {
+        FileWriter {
+            writer: BufWriter::new(Vec::new()),
+        }
+    }
+}
+
+impl<W: Write> FileWriter<W> {
+    /// Create a FileWriter from any writer implementing `Write`.
+    /// This replaces direct filesystem constructors and makes the
+    /// writer usable in wasm environments.
+    pub fn new(writer: W) -> Self {
+        FileWriter {
+            writer: BufWriter::new(writer),
+        }
     }
 }
 
